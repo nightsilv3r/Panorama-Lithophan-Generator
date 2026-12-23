@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panorama Lithophane Generator</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0a0a0a;
+      --panel-2: #111111;
+      --border: #333333;
+      --text: #ffffff;
+      --muted: #999999;
+      --accent: #ffffff;
+      --accent-hover: #dddddd;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    /* Seitenleiste */
+    .sidebar {
+      width: 380px;
+      min-width: 320px;
+      max-width: 420px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 18px;
+      gap: 16px;
+    }
+
+    .sidebar::-webkit-scrollbar { width: 6px; }
+    .sidebar::-webkit-scrollbar-thumb { background: #333333; }
+
+    header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Upload-Zone */
+    .upload-zone {
+      border: 1px dashed #666666;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: #000000;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #ffffff;
+      background: #1a1a1a;
+    }
+    .upload-zone input { display: none; }
+    .upload-zone span {
+      font-size: 0.82rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .upload-zone small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Interaktiver Crop-Editor */
+    .crop-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .crop-box-wrap {
+      position: relative;
+      width: 100%;
+      background: #000000;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    .crop-box-wrap:active { cursor: grabbing; }
+    #cropCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .crop-hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Slider + Zahlenfeld */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    .control-label span.val-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    input[type="number"] {
+      width: 64px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 3px 6px;
+      font-size: 0.8rem;
+      text-align: right;
+    }
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #ffffff;
+    }
+    .unit {
+      font-size: 0.75rem;
+      color: var(--muted);
+      width: 20px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+    input[type="checkbox"] {
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+
+    select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      font-size: 0.82rem;
+    }
+    select:focus {
+      outline: none;
+      border-color: #ffffff;
+    }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+    .btn-sm { padding: 4px 8px; font-size: 0.72rem; }
+    .btn-secondary {
+      background: #1a1a1a;
+      color: var(--text);
+    }
+    .btn-secondary:hover {
+      background: #2b2b2b;
+      border-color: #ffffff;
+    }
+    .btn-primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      padding: 12px;
+      font-size: 0.9rem;
+    }
+    .btn-primary:hover { background: #dddddd; }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+
+    /* 3D Viewport */
+    .viewport {
+      flex: 1;
+      position: relative;
+      background: #000000;
+    }
+    #canvas3d { width: 100%; height: 100%; display: block; }
+
+    .hud-top {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+    .hud-chip {
+      background: #0a0a0a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 11px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+    .hud-chip.active {
+      border-color: #ffffff;
+      color: #ffffff;
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0a0a0a;
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .status {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+  <!-- Three.js & OrbitControls über CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside class="sidebar">
+    <header>
+      <h1>Panorama Lithophane Generator</h1>
+      <p>Conical sleeve for tealight glasses (dimensions in mm)</p>
+    </header>
+
+    <!-- Image Upload & Interactive Crop -->
+    <section class="card">
+      <div class="card-title">
+        <span>1. Photo &amp; Crop</span>
+        <span id="aspectBadge">4.45 : 1</span>
+      </div>
+
+      <label class="upload-zone" id="dropZone">
+        <input type="file" id="imageInput" accept="image/*" />
+        <span>Upload your own photo</span>
+        <small>JPG, PNG or WebP – click or drag here</small>
+      </label>
+
+      <div class="crop-container">
+        <div class="crop-box-wrap" id="cropWrap" title="Drag to pan, scroll to zoom">
+          <canvas id="cropCanvas" width="320" height="80"></canvas>
+        </div>
+        <div class="crop-hint">
+          <span>Drag = pan • Scroll = zoom</span>
+          <button class="btn btn-secondary btn-sm" id="resetCropBtn" type="button">Center</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="zoomRange">Zoom</label>
+          <span class="val-wrap"><input type="number" id="zoomNum" min="1" max="5" step="0.05" value="1" /><span class="unit">x</span></span>
+        </div>
+        <input type="range" id="zoomRange" min="1" max="5" step="0.05" value="1" />
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="contrastRange">Contrast</label>
+          <span class="val-wrap"><input type="number" id="contrastNum" min="0.5" max="2.5" step="0.05" value="1.2" /><span class="unit">x</span></span>
+        </div>
+        <input type="range" id="contrastRange" min="0.5" max="2.5" step="0.05" value="1.2" />
+      </div>
+
+      <div class="toggle-row">
+        <label for="invertChk">Invert image (negative)</label>
+        <input type="checkbox" id="invertChk" />
+      </div>
+    </section>
+
+    <!-- Dimensions in mm -->
+    <section class="card">
+      <div class="card-title">2. Glass &amp; Sleeve Dimensions (mm)</div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="dBottomRange">Bottom Ø (inner)</label>
+          <span class="val-wrap"><input type="number" id="dBottomNum" min="40" max="200" step="0.5" value="82" /><span class="unit">mm</span></span>
+        </div>
+        <input type="range" id="dBottomRange" min="40" max="200" step="0.5" value="82" />
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="dTopRange">Top Ø (inner)</label>
+          <span class="val-wrap"><input type="number" id="dTopNum" min="40" max="220" step="0.5" value="102" /><span class="unit">mm</span></span>
+        </div>
+        <input type="range" id="dTopRange" min="40" max="220" step="0.5" value="102" />
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="heightRange">Height</label>
+          <span class="val-wrap"><input type="number" id="heightNum" min="25" max="200" step="0.5" value="65" /><span class="unit">mm</span></span>
+        </div>
+        <input type="range" id="heightRange" min="25" max="200" step="0.5" value="65" />
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="minThickRange">Min. wall thickness (bright)</label>
+          <span class="val-wrap"><input type="number" id="minThickNum" min="0.4" max="2.5" step="0.1" value="0.8" /><span class="unit">mm</span></span>
+        </div>
+        <input type="range" id="minThickRange" min="0.4" max="2.5" step="0.1" value="0.8" />
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <label for="maxThickRange">Max. wall thickness (dark)</label>
+          <span class="val-wrap"><input type="number" id="maxThickNum" min="1.2" max="6.0" step="0.1" value="3.0" /><span class="unit">mm</span></span>
+        </div>
+        <input type="range" id="maxThickRange" min="1.2" max="6.0" step="0.1" value="3.0" />
+      </div>
+    </section>
+
+    <!-- Resolution & Export -->
+    <section class="card">
+      <div class="card-title">3. Resolution &amp; STL Export</div>
+
+      <div class="control-row">
+        <label for="resSelect" style="font-size:0.8rem;">Resolution (3D Preview &amp; STL)</label>
+        <select id="resSelect">
+          <option value="360x120">Standard (360 × 120 – ~0.80 mm)</option>
+          <option value="720x240">High (720 × 240 – ~0.40 mm)</option>
+          <option value="1080x360" selected>Very High (1080 × 360 – ~0.25 mm)</option>
+          <option value="1440x480">Ultra (1440 × 480 – ~0.20 mm)</option>
+          <option value="1800x600">Extreme (1800 × 600 – ~0.15 mm)</option>
+        </select>
+      </div>
+
+      <button class="btn btn-primary" id="exportBtn" type="button">Download STL (.stl)</button>
+      <div class="status" id="statusText">Ready – 1:1 scale in mm (Z-Up)</div>
+    </section>
+  </aside>
+
+  <main class="viewport">
+    <div class="hud-top">
+      <div class="hud-chip active" id="candleToggle">Tealight: On</div>
+      <div class="hud-chip active" id="autoRotateToggle">Rotation: On</div>
+    </div>
+    <canvas id="canvas3d"></canvas>
+    <div class="hud-bottom">Left drag: Rotate • Scroll: Zoom • Right drag: Pan</div>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ----- Zustand -----
+    const state = {
+      dBottom: 82,
+      dTop: 102,
+      height: 65,
+      minThick: 0.8,
+      maxThick: 3.0,
+      contrast: 1.2,
+      invert: false,
+      zoom: 1.0,
+      panX: 0.5, // 0..1 relativ
+      panY: 0.5,
+      segU: 1080,
+      segV: 360,
+      candleOn: true,
+      autoRotate: true
+    };
+
+    // ----- DOM -----
+    const cropCanvas = document.getElementById('cropCanvas');
+    const cropCtx = cropCanvas.getContext('2d');
+    const cropWrap = document.getElementById('cropWrap');
+    const aspectBadge = document.getElementById('aspectBadge');
+    const statusText = document.getElementById('statusText');
+
+    // Offscreen-Canvas für die Pixel-Auswertung des Lithophans
+    const sampleCanvas = document.createElement('canvas');
+    const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+    let sourceImage = null;
+
+    // ----- Standard-Panoramabild laden (Fallback: Canvas-Demo) -----
+    function loadDefaultImage() {
+      const img = new Image();
+      img.onload = () => {
+        sourceImage = img;
+        updateAll();
+      };
+      img.onerror = () => {
+        createDemoImage();
+      };
+      img.src = './christmas_forest_panorama.jpg';
+    }
+
+    // ----- Weihnachtliches Demo-Bild auf Canvas erzeugen (Fallback) -----
+    function createDemoImage() {
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 300;
+      const ctx = c.getContext('2d');
+
+      // Nachthimmel
+      const sky = ctx.createLinearGradient(0, 0, 0, c.height);
+      sky.addColorStop(0, '#090d16');
+      sky.addColorStop(0.65, '#1e2a45');
+      sky.addColorStop(1, '#3b4a68');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Mond
+      ctx.fillStyle = '#fff8dc';
+      ctx.beginPath();
+      ctx.arc(260, 75, 36, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sterne
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 90; i++) {
+        const x = (i * 137) % c.width;
+        const y = (i * 53) % 160;
+        const r = (i % 3 === 0) ? 2 : 1;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hügel
+      ctx.fillStyle = '#e5edf7';
+      ctx.beginPath();
+      ctx.moveTo(0, 230);
+      for (let x = 0; x <= c.width; x += 40) {
+        ctx.lineTo(x, 210 + Math.sin(x * 0.012) * 24 + Math.cos(x * 0.025) * 10);
+      }
+      ctx.lineTo(c.width, c.height);
+      ctx.lineTo(0, c.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tannenbäume
+      function drawTree(tx, ty, h) {
+        ctx.fillStyle = '#18242b';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - h);
+        ctx.lineTo(tx - h * 0.35, ty);
+        ctx.lineTo(tx + h * 0.35, ty);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - h);
+        ctx.lineTo(tx - h * 0.14, ty - h * 0.6);
+        ctx.lineTo(tx + h * 0.14, ty - h * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (let i = 0; i < 16; i++) {
+        const tx = 40 + i * 75 + (i % 2) * 15;
+        const h = 55 + (i * 19) % 55;
+        drawTree(tx, 250, h);
+      }
+
+      // Schriftzug
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 46px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Happy Holidays', c.width * 0.56, 130);
+
+      const img = new Image();
+      img.onload = () => {
+        sourceImage = img;
+        updateAll();
+      };
+      img.src = c.toDataURL('image/png');
+    }
+
+    // ----- Three.js Setup -----
+    const canvas3d = document.getElementById('canvas3d');
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 1, 1000);
+    camera.position.set(0, 75, 195);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, state.height / 2, 0);
+    controls.autoRotate = state.autoRotate;
+    controls.autoRotateSpeed = 1.2;
+
+    // Beleuchtung
+    const ambLight = new THREE.AmbientLight(0xdbeafe, 0.35);
+    scene.add(ambLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    keyLight.position.set(80, 140, 110);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+    rimLight.position.set(-100, 60, -90);
+    scene.add(rimLight);
+
+    // Teelicht im Inneren
+    const candleLight = new THREE.PointLight(0xffa73b, 1400, 260, 2);
+    candleLight.position.set(0, state.height * 0.42, 0);
+    scene.add(candleLight);
+
+    // Kleines Glas-Boden-Podest als Orientierung
+    const baseGeo = new THREE.CylinderGeometry(58, 62, 3, 48);
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.7, metalness: 0.2 });
+    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    baseMesh.position.y = -1.5;
+    scene.add(baseMesh);
+
+    let lithoMesh = null;
+    const lithoMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7f5f0,
+      roughness: 0.65,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    });
+
+    function resize() {
+      const w = canvas3d.parentElement.clientWidth;
+      const h = canvas3d.parentElement.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ----- Crop-Berechnung & Vorschau -----
+    function getTargetAspect() {
+      const avgD = (state.dBottom + state.dTop) / 2;
+      const circumference = Math.PI * avgD;
+      return circumference / state.height;
+    }
+
+    function drawCropToCanvas(ctx, targetW, targetH, applyBW = true) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, targetW, targetH);
+      if (!sourceImage) return;
+
+      const imgW = sourceImage.naturalWidth || sourceImage.width;
+      const imgH = sourceImage.naturalHeight || sourceImage.height;
+      const targetAspect = targetW / targetH;
+      const imgAspect = imgW / imgH;
+
+      let baseDrawW, baseDrawH;
+      if (imgAspect > targetAspect) {
+        baseDrawH = targetH;
+        baseDrawW = baseDrawH * imgAspect;
+      } else {
+        baseDrawW = targetW;
+        baseDrawH = baseDrawW / imgAspect;
+      }
+
+      const drawW = baseDrawW * state.zoom;
+      const drawH = baseDrawH * state.zoom;
+
+      const maxOffsetX = Math.max(0, drawW - targetW);
+      const maxOffsetY = Math.max(0, drawH - targetH);
+
+      const dx = -maxOffsetX * state.panX;
+      const dy = -maxOffsetY * state.panY;
+
+      ctx.drawImage(sourceImage, dx, dy, drawW, drawH);
+
+      if (applyBW) {
+        const imgData = ctx.getImageData(0, 0, targetW, targetH);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          let lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+          lum = (lum - 0.5) * state.contrast + 0.5;
+          lum = Math.max(0, Math.min(1, lum));
+          if (state.invert) lum = 1 - lum;
+          const v = Math.round(lum * 255);
+          d[i] = v; d[i + 1] = v; d[i + 2] = v;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+    }
+
+    function updateCropPreview() {
+      const aspect = getTargetAspect();
+      aspectBadge.textContent = aspect.toFixed(2) + ' : 1';
+      const w = 320;
+      const h = Math.max(40, Math.round(w / aspect));
+      cropCanvas.width = w;
+      cropCanvas.height = h;
+      drawCropToCanvas(cropCtx, w, h, true);
+    }
+
+    // ----- Lithophan Geometry Generator (wasserdichter Kegelstumpf, TypedArrays) -----
+    function buildLithophaneGeometry(segU = state.segU, segV = state.segV) {
+      sampleCanvas.width = segU;
+      sampleCanvas.height = segV + 1;
+      sampleCtx.imageSmoothingEnabled = true;
+      sampleCtx.imageSmoothingQuality = 'high';
+      drawCropToCanvas(sampleCtx, segU, segV + 1, true);
+      const pixels = sampleCtx.getImageData(0, 0, segU, segV + 1).data;
+
+      const rBot = state.dBottom / 2;
+      const rTop = state.dTop / 2;
+      const H = state.height;
+      const tMin = Math.min(state.minThick, state.maxThick);
+      const tMax = Math.max(state.minThick, state.maxThick);
+
+      const stride = segU + 1;
+      const outerVertCount = (segV + 1) * stride;
+      const inBotStart = outerVertCount;
+      const inTopStart = inBotStart + stride;
+      const totalVerts = inTopStart + stride;
+
+      const positions = new Float32Array(totalVerts * 3);
+      const colors = new Float32Array(totalVerts * 3);
+
+      const cosT = new Float32Array(stride);
+      const sinT = new Float32Array(stride);
+      for (let u = 0; u <= segU; u++) {
+        const theta = ((u % segU) / segU) * Math.PI * 2;
+        cosT[u] = Math.cos(theta);
+        sinT[u] = Math.sin(theta);
+      }
+
+      // Außenwand (Relief)
+      let pPos = 0;
+      for (let v = 0; v <= segV; v++) {
+        const vn = v / segV;
+        const y = vn * H;
+        const rInner = rBot + (rTop - rBot) * vn;
+        const py = segV - v;
+        const pixRow = py * segU;
+
+        for (let u = 0; u <= segU; u++) {
+          const brightness = pixels[(pixRow + (u % segU)) * 4] / 255;
+          const r = rInner + (tMax - brightness * (tMax - tMin));
+
+          positions[pPos] = r * cosT[u];
+          positions[pPos + 1] = y;
+          positions[pPos + 2] = r * sinT[u];
+
+          if (state.candleOn) {
+            const glow = Math.pow(brightness, 1.35);
+            colors[pPos] = 0.25 + glow * 0.75;
+            colors[pPos + 1] = 0.16 + glow * 0.68;
+            colors[pPos + 2] = 0.08 + glow * 0.45;
+          } else {
+            const b = brightness * 0.12;
+            colors[pPos] = 0.85 + b;
+            colors[pPos + 1] = 0.84 + b;
+            colors[pPos + 2] = 0.81 + b;
+          }
+          pPos += 3;
+        }
+      }
+
+      // Innenwand (glatter Kegelstumpf: Boden- & Deckelring)
+      const inR = state.candleOn ? 0.95 : 0.88;
+      const inG = state.candleOn ? 0.78 : 0.87;
+      const inB = state.candleOn ? 0.45 : 0.84;
+      for (let u = 0; u <= segU; u++) {
+        const bi = (inBotStart + u) * 3;
+        positions[bi] = rBot * cosT[u];
+        positions[bi + 1] = 0;
+        positions[bi + 2] = rBot * sinT[u];
+        colors[bi] = inR; colors[bi + 1] = inG; colors[bi + 2] = inB;
+
+        const ti = (inTopStart + u) * 3;
+        positions[ti] = rTop * cosT[u];
+        positions[ti + 1] = H;
+        positions[ti + 2] = rTop * sinT[u];
+        colors[ti] = inR; colors[ti + 1] = inG; colors[ti + 2] = inB;
+      }
+
+      const triCount = 2 * segU * segV + 6 * segU;
+      const indices = new Uint32Array(triCount * 3);
+      let idx = 0;
+
+      // Außenwand Dreiecke (Normalen nach außen)
+      for (let v = 0; v < segV; v++) {
+        const r0 = v * stride;
+        const r1 = (v + 1) * stride;
+        for (let u = 0; u < segU; u++) {
+          const o0 = r0 + u;
+          const o1 = o0 + 1;
+          const o2 = r1 + u;
+          const o3 = o2 + 1;
+          indices[idx++] = o0; indices[idx++] = o2; indices[idx++] = o1;
+          indices[idx++] = o1; indices[idx++] = o2; indices[idx++] = o3;
+        }
+      }
+
+      // Innenwand, Boden-Ring & Deckel-Ring
+      const topOuterRow = segV * stride;
+      for (let u = 0; u < segU; u++) {
+        const ib0 = inBotStart + u;
+        const ib1 = ib0 + 1;
+        const it0 = inTopStart + u;
+        const it1 = it0 + 1;
+        const ob0 = u;
+        const ob1 = u + 1;
+        const ot0 = topOuterRow + u;
+        const ot1 = ot0 + 1;
+
+        // Innenwand
+        indices[idx++] = ib0; indices[idx++] = ib1; indices[idx++] = it0;
+        indices[idx++] = ib1; indices[idx++] = it1; indices[idx++] = it0;
+
+        // Boden-Ring
+        indices[idx++] = ib0; indices[idx++] = ob0; indices[idx++] = ib1;
+        indices[idx++] = ib1; indices[idx++] = ob0; indices[idx++] = ob1;
+
+        // Deckel-Ring
+        indices[idx++] = it0; indices[idx++] = it1; indices[idx++] = ot0;
+        indices[idx++] = it1; indices[idx++] = ot1; indices[idx++] = ot0;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.setIndex(new THREE.BufferAttribute(indices, 1));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function rebuildMesh(segU = state.segU, segV = state.segV) {
+      const geo = buildLithophaneGeometry(segU, segV);
+      if (lithoMesh) {
+        lithoMesh.geometry.dispose();
+        lithoMesh.geometry = geo;
+      } else {
+        lithoMat.vertexColors = true;
+        lithoMesh = new THREE.Mesh(geo, lithoMat);
+        scene.add(lithoMesh);
+      }
+      controls.target.set(0, state.height / 2, 0);
+      candleLight.position.set(0, state.height * 0.42, 0);
+    }
+
+    function getExportResolution() {
+      return { segU: state.segU, segV: state.segV };
+    }
+
+    function updateStatusText() {
+      const { segU, segV } = getExportResolution();
+      const triCount = 2 * segU * segV + 6 * segU;
+      const sizeMB = ((84 + triCount * 50) / (1024 * 1024)).toFixed(1);
+      const avgCirc = Math.PI * (state.dBottom + state.dTop) / 2;
+      const pitchMm = (avgCirc / segU).toFixed(2);
+      statusText.textContent = `${segU}×${segV} (~${pitchMm} mm/px | STL ~${sizeMB} MB)`;
+    }
+
+    let hiResTimer = null;
+    function updateAll(interactive = false) {
+      updateCropPreview();
+      clearTimeout(hiResTimer);
+      if (interactive && state.segU > 420) {
+        rebuildMesh(300, 100);
+        statusText.textContent = `Preview… (refining to ${state.segU}×${state.segV})`;
+        hiResTimer = setTimeout(() => {
+          rebuildMesh(state.segU, state.segV);
+          updateStatusText();
+        }, 160);
+      } else {
+        rebuildMesh(state.segU, state.segV);
+        updateStatusText();
+      }
+    }
+
+    // ----- Hochauflösender binärer Z-Up STL-Exporter (1:1 in mm, wasserdicht) -----
+    function exportBinarySTL() {
+      const exportBtn = document.getElementById('exportBtn');
+      const { segU, segV } = getExportResolution();
+      exportBtn.disabled = true;
+      exportBtn.textContent = 'Generating High-Res STL…';
+      statusText.textContent = `Building ${segU} × ${segV} mesh…`;
+
+      setTimeout(() => {
+        try {
+          const stlCanvas = document.createElement('canvas');
+          stlCanvas.width = segU;
+          stlCanvas.height = segV + 1;
+          const stlCtx = stlCanvas.getContext('2d', { willReadFrequently: true });
+          stlCtx.imageSmoothingEnabled = true;
+          stlCtx.imageSmoothingQuality = 'high';
+          drawCropToCanvas(stlCtx, segU, segV + 1, true);
+          const pixels = stlCtx.getImageData(0, 0, segU, segV + 1).data;
+
+          const rBot = state.dBottom / 2;
+          const rTop = state.dTop / 2;
+          const H = state.height;
+          const tMin = Math.min(state.minThick, state.maxThick);
+          const tMax = Math.max(state.minThick, state.maxThick);
+
+          const cosT = new Float32Array(segU);
+          const sinT = new Float32Array(segU);
+          for (let u = 0; u < segU; u++) {
+            const theta = (u / segU) * Math.PI * 2;
+            cosT[u] = Math.cos(theta);
+            sinT[u] = Math.sin(theta);
+          }
+
+          // Außenwand-Vertices in Z-Up: (r*cos, -r*sin, z)
+          const rows = segV + 1;
+          const outerX = new Float32Array(rows * segU);
+          const outerY = new Float32Array(rows * segU);
+          const outerZ = new Float32Array(rows * segU);
+
+          for (let v = 0; v <= segV; v++) {
+            const vn = v / segV;
+            const z = vn * H;
+            const rInner = rBot + (rTop - rBot) * vn;
+            const py = segV - v;
+            const rowOff = v * segU;
+            const pixRowOff = py * segU;
+
+            for (let u = 0; u < segU; u++) {
+              const brightness = pixels[(pixRowOff + u) * 4] / 255;
+              const rOut = rInner + (tMax - brightness * (tMax - tMin));
+              const idx = rowOff + u;
+              outerX[idx] = rOut * cosT[u];
+              outerY[idx] = -rOut * sinT[u];
+              outerZ[idx] = z;
+            }
+          }
+
+          // Innenwand ist ein glatter Kegelstumpf (nur Boden- & Deckelring nötig -> halbe Dateigröße!)
+          const inBotX = new Float32Array(segU);
+          const inBotY = new Float32Array(segU);
+          const inTopX = new Float32Array(segU);
+          const inTopY = new Float32Array(segU);
+          for (let u = 0; u < segU; u++) {
+            inBotX[u] = rBot * cosT[u];
+            inBotY[u] = -rBot * sinT[u];
+            inTopX[u] = rTop * cosT[u];
+            inTopY[u] = -rTop * sinT[u];
+          }
+
+          const triCount = 2 * segU * segV + 6 * segU;
+          const buffer = new ArrayBuffer(84 + triCount * 50);
+          const view = new DataView(buffer);
+          view.setUint32(80, triCount, true);
+          let offset = 84;
+
+          function writeTri(ax, ay, az, bx, by, bz, cx, cy, cz) {
+            const abx = bx - ax, aby = by - ay, abz = bz - az;
+            const acx = cx - ax, acy = cy - ay, acz = cz - az;
+            let nx = aby * acz - abz * acy;
+            let ny = abz * acx - abx * acz;
+            let nz = abx * acy - aby * acx;
+            const len = Math.hypot(nx, ny, nz) || 1;
+            nx /= len; ny /= len; nz /= len;
+
+            view.setFloat32(offset, nx, true); offset += 4;
+            view.setFloat32(offset, ny, true); offset += 4;
+            view.setFloat32(offset, nz, true); offset += 4;
+            view.setFloat32(offset, ax, true); offset += 4;
+            view.setFloat32(offset, ay, true); offset += 4;
+            view.setFloat32(offset, az, true); offset += 4;
+            view.setFloat32(offset, bx, true); offset += 4;
+            view.setFloat32(offset, by, true); offset += 4;
+            view.setFloat32(offset, bz, true); offset += 4;
+            view.setFloat32(offset, cx, true); offset += 4;
+            view.setFloat32(offset, cy, true); offset += 4;
+            view.setFloat32(offset, cz, true); offset += 4;
+            view.setUint16(offset, 0, true); offset += 2;
+          }
+
+          // 1. Außenwand (Relief)
+          for (let v = 0; v < segV; v++) {
+            const r0 = v * segU;
+            const r1 = (v + 1) * segU;
+            for (let u = 0; u < segU; u++) {
+              const uNext = (u + 1) % segU;
+              const o0 = r0 + u;
+              const o1 = r0 + uNext;
+              const o2 = r1 + u;
+              const o3 = r1 + uNext;
+              writeTri(
+                outerX[o0], outerY[o0], outerZ[o0],
+                outerX[o2], outerY[o2], outerZ[o2],
+                outerX[o1], outerY[o1], outerZ[o1]
+              );
+              writeTri(
+                outerX[o1], outerY[o1], outerZ[o1],
+                outerX[o2], outerY[o2], outerZ[o2],
+                outerX[o3], outerY[o3], outerZ[o3]
+              );
+            }
+          }
+
+          // 2. Innenwand (glatter Kegelstumpf) + Boden- & Deckel-Ring
+          const topOff = segV * segU;
+          for (let u = 0; u < segU; u++) {
+            const uNext = (u + 1) % segU;
+
+            // Innenwand
+            writeTri(
+              inBotX[u], inBotY[u], 0,
+              inBotX[uNext], inBotY[uNext], 0,
+              inTopX[u], inTopY[u], H
+            );
+            writeTri(
+              inBotX[uNext], inBotY[uNext], 0,
+              inTopX[uNext], inTopY[uNext], H,
+              inTopX[u], inTopY[u], H
+            );
+
+            // Boden-Ring (Z = 0)
+            writeTri(
+              inBotX[u], inBotY[u], 0,
+              outerX[u], outerY[u], 0,
+              inBotX[uNext], inBotY[uNext], 0
+            );
+            writeTri(
+              inBotX[uNext], inBotY[uNext], 0,
+              outerX[u], outerY[u], 0,
+              outerX[uNext], outerY[uNext], 0
+            );
+
+            // Deckel-Ring (Z = H)
+            const ot0 = topOff + u;
+            const ot1 = topOff + uNext;
+            writeTri(
+              inTopX[u], inTopY[u], H,
+              inTopX[uNext], inTopY[uNext], H,
+              outerX[ot0], outerY[ot0], H
+            );
+            writeTri(
+              inTopX[uNext], inTopY[uNext], H,
+              outerX[ot1], outerY[ot1], H,
+              outerX[ot0], outerY[ot0], H
+            );
+          }
+
+          const blob = new Blob([buffer], { type: 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `lithophane-${state.dBottom}x${state.dTop}x${state.height}mm-${segU}x${segV}.stl`;
+          link.click();
+          URL.revokeObjectURL(url);
+        } finally {
+          exportBtn.disabled = false;
+          exportBtn.textContent = 'Download STL (.stl)';
+          updateStatusText();
+        }
+      }, 30);
+    }
+
+    // ----- UI-Bindungen (Slider <-> Zahlenfelder) -----
+    function bindSliderPair(rangeId, numId, key) {
+      const r = document.getElementById(rangeId);
+      const n = document.getElementById(numId);
+      const onChange = (val, interactive) => {
+        const num = parseFloat(val);
+        if (isNaN(num)) return;
+        state[key] = num;
+        r.value = num;
+        n.value = num;
+        updateAll(interactive);
+      };
+      r.addEventListener('input', (e) => onChange(e.target.value, true));
+      r.addEventListener('change', (e) => onChange(e.target.value, false));
+      n.addEventListener('change', (e) => onChange(e.target.value, false));
+    }
+
+    bindSliderPair('dBottomRange', 'dBottomNum', 'dBottom');
+    bindSliderPair('dTopRange', 'dTopNum', 'dTop');
+    bindSliderPair('heightRange', 'heightNum', 'height');
+    bindSliderPair('minThickRange', 'minThickNum', 'minThick');
+    bindSliderPair('maxThickRange', 'maxThickNum', 'maxThick');
+    bindSliderPair('contrastRange', 'contrastNum', 'contrast');
+    bindSliderPair('zoomRange', 'zoomNum', 'zoom');
+
+    document.getElementById('invertChk').addEventListener('change', (e) => {
+      state.invert = e.target.checked;
+      updateAll();
+    });
+
+    document.getElementById('resSelect').addEventListener('change', (e) => {
+      const [u, v] = e.target.value.split('x').map(Number);
+      state.segU = u;
+      state.segV = v;
+      updateAll();
+    });
+
+    document.getElementById('resetCropBtn').addEventListener('click', () => {
+      state.zoom = 1.0;
+      state.panX = 0.5;
+      state.panY = 0.5;
+      document.getElementById('zoomRange').value = 1;
+      document.getElementById('zoomNum').value = 1;
+      updateAll();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', exportBinarySTL);
+
+    // HUD Toggles
+    const candleToggle = document.getElementById('candleToggle');
+    candleToggle.addEventListener('click', () => {
+      state.candleOn = !state.candleOn;
+      candleToggle.classList.toggle('active', state.candleOn);
+      candleToggle.textContent = state.candleOn ? 'Tealight: On' : 'Tealight: Off';
+      candleLight.visible = state.candleOn;
+      rebuildMesh();
+    });
+
+    const autoRotateToggle = document.getElementById('autoRotateToggle');
+    autoRotateToggle.addEventListener('click', () => {
+      state.autoRotate = !state.autoRotate;
+      controls.autoRotate = state.autoRotate;
+      autoRotateToggle.classList.toggle('active', state.autoRotate);
+      autoRotateToggle.textContent = state.autoRotate ? 'Rotation: On' : 'Rotation: Off';
+    });
+
+    // ----- Bild-Upload & Drag-and-Drop -----
+    function handleFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          sourceImage = img;
+          state.zoom = 1.0;
+          state.panX = 0.5;
+          state.panY = 0.5;
+          document.getElementById('zoomRange').value = 1;
+          document.getElementById('zoomNum').value = 1;
+          updateAll();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('imageInput').addEventListener('change', (e) => handleFile(e.target.files[0]));
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    // ----- Interaktives Ziehen & Zoomen im Crop-Feld -----
+    let isDragging = false;
+    let lastX = 0, lastY = 0;
+
+    cropWrap.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      cropWrap.setPointerCapture(e.pointerId);
+    });
+    cropWrap.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      const rect = cropWrap.getBoundingClientRect();
+      state.panX = Math.max(0, Math.min(1, state.panX - dx / Math.max(1, rect.width)));
+      state.panY = Math.max(0, Math.min(1, state.panY - dy / Math.max(1, rect.height)));
+      updateAll(true);
+    });
+    cropWrap.addEventListener('pointerup', (e) => {
+      isDragging = false;
+      cropWrap.releasePointerCapture(e.pointerId);
+      updateAll(false);
+    });
+    cropWrap.addEventListener('pointercancel', () => {
+      isDragging = false;
+    });
+    cropWrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      state.zoom = Math.max(1, Math.min(5, +(state.zoom + delta).toFixed(2)));
+      document.getElementById('zoomRange').value = state.zoom;
+      document.getElementById('zoomNum').value = state.zoom;
+      updateAll(true);
+    }, { passive: false });
+
+    // ----- Render-Schleife & Start -----
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    loadDefaultImage();
+    animate();
+  </script>
+</body>
+</html>
